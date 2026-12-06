@@ -20,9 +20,13 @@ for (const post of sortedPosts) {
 }
 const uniqueCategories = [...categoryMap.values()];
 
-const entry = await getEntry("blogs", lang);
+const entry = await getEntry("blogs-page", lang);
 if (!entry) throw new Error(`Data tidak ditemukan untuk bahasa: ${lang}`);
 const { data } = entry;
+const pageTitle =
+  data.title || data.main?.companies?.[0] || "Blog & News";
+const pageSubtitle =
+  data.subtitle || data.main?.description || "Yifang Group Insights & Updates";
 
 const copy = {
   en: {
@@ -84,10 +88,10 @@ const meta = seo[lang] ?? seo.en;
             {t.eyebrow}
           </p>
           <h1 class="max-w-4xl text-4xl font-normal leading-[1.08] tracking-[-0.045em] text-slate-950 sm:text-5xl lg:text-6xl">
-            {data.title || "Blog & News"}
+            {pageTitle}
           </h1>
           <p class="mt-6 max-w-2xl text-base leading-8 text-slate-500 sm:text-lg">
-            {data.subtitle || "Yifang Group Insights & Updates"}
+            {pageSubtitle}
           </p>
         </div>
 
