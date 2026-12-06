@@ -1,0 +1,497 @@
+---
+import Layout from "../../../layouts/Layout.astro";
+import BlogCard from "../../../components/BlogCard.astro";
+import {
+  getPosts,
+  getAlternates,
+  formatDate,
+  categoryUrl,
+} from "../../../lib/blog.js";
+
+export async function getStaticPaths() {
+  const posts = await getPosts();
+  return posts.map((post) => ({
+    params: { lang: post.lang, slug: post.slug },
+    props: { post },
+  }));
+}
+
+const { post } = Astro.props;
+const lang = post.lang;
+const formattedDate = formatDate(post.data.pubDate, lang);
+const alternates = await getAlternates(post);
+const allPosts = await getPosts(lang);
+
+const ogImage = post.data.ogImage
+  ? new URL(post.data.ogImage, Astro.site).href
+  : undefined;
+
+const headings: Array<{ id: string; text: string; level: string }> = [];
+const usedIds = new Map<string, number>();
+const articleHtml = String(post.html).replace(
+  /<h([23])([^>]*)>([\s\S]*?)<\/h\1>/gi,
+  (_full, level, attrs, inner) => {
+    const text = String(inner).replace(/<[^>]+>/g, "").trim();
+    if (!text) return _full;
+    const base =
+      text
+        .toLowerCase()
+        .normalize("NFKD")
+        .replace(/[^\p{Letter}\p{Number}]+/gu, "-")
+        .replace(/^-+|-+$/g, "") || `section-${headings.length + 1}`;
+    const count = usedIds.get(base) ?? 0;
+    usedIds.set(base, count + 1);
+    const id = count ? `${base}-${count + 1}` : base;
+    headings.push({ id, text, level });
+    const cleanAttrs = String(attrs).replace(/\s+id=(["']).*?\1/gi, "");
+    return `<h${level}${cleanAttrs} id="${id}" class="scroll-mt-28">${inner}</h${level}>`;
+  }
+);
+
+const currentCategories = new Set(
+  (post.data.categories ?? []).map((category) => category.slug)
+);
+const related = allPosts
+  .filter((candidate) => candidate.id !== post.id)
+  .sort((a, b) => {
+    const score = (candidate) =>
+      (candidate.data.categories ?? []).filter((category) =>
+        currentCategories.has(category.slug)
+      ).length;
+    return score(b) - score(a) || b.data.pubDate - a.data.pubDate;
+  })
+  .slice(0, 3);
+
+const copy = {
+  en: {
+    back: "Back to all articles",
+    share: "Share this article",
+    copy: "Copy link",
+    copied: "Link copied",
+    contents: "In this article",
+    author: "Written by",
+    published: "Published",
+    minRead: "min read",
+    categories: "Categories",
+    related: "Continue reading",
+    relatedText: "More stories selected from the Yifang editorial desk.",
+    ctaTitle: "Have a story worth sharing?",
+    ctaText: "Connect with the Yifang team and discover more insights from our industries.",
+    ctaButton: "Contact Yifang",
+  },
+  zh: {
+    back: "返回全部文章",
+    share: "分享文章",
+    copy: "复制链接",
+    copied: "链接已复制",
+    contents: "文章目录",
+    author: "作者",
+    published: "发布日期",
+    minRead: "分钟阅读",
+    categories: "分类",
+    related: "继续阅读",
+    relatedText: "更多来自 Yifang 编辑团队的精选内容。",
+    ctaTitle: "有值得分享的故事？",
+    ctaText: "联系 Yifang 团队，了解更多行业洞察。",
+    ctaButton: "联系 Yifang",
+  },
+};
+const t = copy[lang] ?? copy.en;
+---
+
+<Layout
+  title={post.data.title}
+  description={post.data.description}
+  image={ogImage}
+  alternates={alternates}
+>
+  <div class="h-24 bg-slate-950"></div>
+  <div class="fixed inset-x-0 top-24 z-40 h-1 bg-white/10">
+    <div id="reading-progress" class="h-full w-0 bg-[var(--color-primary)] transition-[width] duration-150"></div>
+  </div>
+
+  <main class="bg-[#f8f6f3] text-slate-900">
+    <header class="relative isolate overflow-hidden bg-slate-950 text-white">
+      <div class="absolute inset-0 bg-[radial-gradient(circle_at_78%_12%,rgba(198,42,39,.24),transparent_34%),linear-gradient(135deg,rgba(255,255,255,.04),transparent_45%)]"></div>
+      <div class="absolute inset-0 opacity-[0.05] [background-image:linear-gradient(rgba(255,255,255,.35)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.35)_1px,transparent_1px)] [background-size:54px_54px]"></div>
+
+      <div class="relative mx-auto max-w-6xl px-5 pb-14 pt-24 sm:px-6 sm:pb-16 lg:px-8 lg:pb-20 lg:pt-28">
+        <a
+          href={`/${lang}/blogs/`}
+          class="mb-8 inline-flex w-fit items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-slate-300 transition hover:text-white"
+        >
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="m15 18-6-6 6-6"></path>
+          </svg>
+          {t.back}
+        </a>
+
+        <div class="mb-5 flex flex-wrap gap-2">
+          {(post.data.categories ?? []).map((category) => (
+            <a
+              href={categoryUrl(lang, category.slug)}
+              class="rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-red-50 backdrop-blur-md transition hover:bg-white hover:text-slate-950"
+            >
+              {category.name}
+            </a>
+          ))}
+        </div>
+
+        <h1 class="max-w-5xl text-4xl font-normal leading-[1.1] tracking-[-0.045em] sm:text-5xl md:text-6xl lg:text-7xl">
+          {post.data.title}
+        </h1>
+        <p class="mt-6 max-w-3xl text-base leading-8 text-slate-300 sm:text-lg">
+          {post.data.description}
+        </p>
+
+        <div class="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3 text-xs font-medium text-slate-300">
+          <span class="flex items-center gap-2">
+            <span class="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-sm font-semibold text-white">
+              {post.data.author.slice(0, 1).toUpperCase()}
+            </span>
+            <span>{t.author} <strong class="font-semibold text-white">{post.data.author}</strong></span>
+          </span>
+          <span class="hidden h-4 w-px bg-white/20 sm:block"></span>
+          <time datetime={post.data.pubDate.toISOString()}>{t.published} {formattedDate}</time>
+          <span class="hidden h-4 w-px bg-white/20 sm:block"></span>
+          <span>{post.data.readingMinutes} {t.minRead}</span>
+        </div>
+      </div>
+    </header>
+
+    <section class="relative bg-[#f8f6f3] pt-8 sm:pt-10">
+      <div class="mx-auto max-w-6xl px-5 sm:px-6 lg:px-8">
+        <figure class="relative z-10 mx-auto max-w-6xl overflow-hidden rounded-[1.5rem] border border-white/80 bg-slate-200 shadow-[0_34px_90px_-52px_rgba(15,23,42,.72)] sm:rounded-[2rem]">
+          {
+            post.data.image ? (
+              <img
+                src={post.data.image}
+                srcset={post.data.imageSrcset ?? undefined}
+                sizes="(min-width: 1152px) 1088px, 100vw"
+                alt={post.data.imageAlt}
+                class="h-auto w-full object-contain"
+              />
+            ) : (
+              <div class="flex aspect-[16/9] items-center justify-center bg-gradient-to-br from-slate-200 to-slate-300 text-4xl font-semibold tracking-tight text-slate-400">
+                Yifang
+              </div>
+            )
+          }
+          <div class="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-black/10"></div>
+        </figure>
+      </div>
+    </section>
+
+    <div class="mx-auto max-w-7xl px-5 py-12 sm:px-6 sm:py-16 lg:grid lg:grid-cols-[12rem_minmax(0,48rem)_12rem] lg:justify-center lg:gap-10 lg:px-8 lg:py-20">
+      <aside class="hidden lg:block">
+        <div class="sticky top-32 space-y-5">
+          <a
+            href={`/${lang}/blogs/`}
+            class="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.13em] text-slate-400 transition hover:text-[var(--color-primary)]"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="m15 18-6-6 6-6"></path>
+            </svg>
+            {t.back}
+          </a>
+          <div class="border-t border-slate-200 pt-5">
+            <p class="mb-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">{t.share}</p>
+            <div class="flex gap-2">
+              <button data-share-native class="share-button" aria-label={t.share}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"></path></svg>
+              </button>
+              <button data-share-copy class="share-button" aria-label={t.copy}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h8"></path></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <article class="min-w-0">
+        <div class="mb-8 flex flex-wrap items-center gap-3 border-b border-slate-200 pb-6 lg:hidden">
+          <span class="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">{t.share}</span>
+          <button data-share-native class="share-button" aria-label={t.share}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"></path></svg>
+          </button>
+          <button data-share-copy class="share-button" aria-label={t.copy}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h8"></path></svg>
+          </button>
+        </div>
+
+        <div class="article-prose">
+          <Fragment set:html={articleHtml} />
+        </div>
+
+        {
+          (post.data.categories ?? []).length > 0 && (
+            <footer class="mt-14 border-t border-slate-200 pt-7">
+              <p class="mb-4 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">{t.categories}</p>
+              <div class="flex flex-wrap gap-2">
+                {post.data.categories.map((category) => (
+                  <a
+                    href={categoryUrl(lang, category.slug)}
+                    class="rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 transition hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]"
+                  >
+                    {category.name}
+                  </a>
+                ))}
+              </div>
+            </footer>
+          )
+        }
+      </article>
+
+      <aside class="hidden lg:block">
+        {
+          headings.length > 0 && (
+            <nav class="sticky top-32 border-l border-slate-200 pl-5" aria-label={t.contents}>
+              <p class="mb-4 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">{t.contents}</p>
+              <ol class="space-y-3">
+                {headings.map((heading) => (
+                  <li class:list={["leading-snug", heading.level === 3 && "pl-3"]}>
+                    <a href={`#${heading.id}`} class="text-xs text-slate-500 transition hover:text-[var(--color-primary)]">
+                      {heading.text}
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          )
+        }
+      </aside>
+    </div>
+
+    {
+      related.length > 0 && (
+        <section class="border-t border-slate-200 bg-white">
+          <div class="mx-auto max-w-7xl px-5 py-16 sm:px-6 lg:px-8 lg:py-20">
+            <div class="mb-9 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p class="text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--color-primary)]">Yifang Journal</p>
+                <h2 class="mt-2 text-3xl font-normal tracking-tight text-slate-950">{t.related}</h2>
+              </div>
+              <p class="max-w-md text-sm leading-6 text-slate-500">{t.relatedText}</p>
+            </div>
+            <div class="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {related.map((item) => (
+                <BlogCard
+                  title={item.data.title}
+                  description={item.data.description}
+                  pubDate={item.data.pubDate}
+                  image={item.data.image}
+                  srcset={item.data.imageSrcset}
+                  tags={item.data.tags}
+                  categories={item.data.categories}
+                  readingMinutes={item.data.readingMinutes}
+                  lang={lang}
+                  href={`/${lang}/blogs/${encodeURI(item.slug)}`}
+                />
+              ))}
+            </div>
+          </div>
+        </section>
+      )
+    }
+
+    <section class="bg-slate-950 text-white">
+      <div class="mx-auto flex max-w-7xl flex-col gap-8 px-5 py-14 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8 lg:py-16">
+        <div class="max-w-2xl">
+          <h2 class="text-3xl font-normal tracking-tight">{t.ctaTitle}</h2>
+          <p class="mt-3 text-sm leading-7 text-slate-400">{t.ctaText}</p>
+        </div>
+        <a
+          href={`/${lang}/contact/`}
+          class="inline-flex w-fit items-center gap-3 rounded-full bg-[var(--color-primary)] px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-[var(--color-primary-dark)]"
+        >
+          {t.ctaButton}
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+        </a>
+      </div>
+    </section>
+  </main>
+</Layout>
+
+<style is:global>
+  .share-button {
+    display: grid;
+    width: 2.35rem;
+    height: 2.35rem;
+    place-items: center;
+    border-radius: 9999px;
+    border: 1px solid #e2e8f0;
+    background: white;
+    color: #64748b;
+    transition: 180ms ease;
+  }
+  .share-button:hover {
+    border-color: rgba(198, 42, 39, 0.3);
+    color: var(--color-primary);
+    transform: translateY(-1px);
+  }
+  .share-button svg {
+    width: 1rem;
+    height: 1rem;
+  }
+  .article-prose {
+    max-width: 48rem;
+    color: #475569;
+    font-size: 1.06rem;
+    line-height: 1.75;
+  }
+  .article-prose > :first-child {
+    margin-top: 0;
+  }
+  .article-prose p,
+  .article-prose ul,
+  .article-prose ol,
+  .article-prose blockquote,
+  .article-prose table,
+  .article-prose pre {
+    margin: 1.25rem 0;
+  }
+  .article-prose h2,
+  .article-prose h3,
+  .article-prose h4 {
+    color: #0f172a;
+    font-weight: 500;
+    letter-spacing: -0.025em;
+  }
+  .article-prose h2 {
+    margin: 3rem 0 1.2rem;
+    font-size: clamp(1.65rem, 3vw, 2.1rem);
+  }
+  .article-prose h3 {
+    margin: 2.4rem 0 1rem;
+    font-size: clamp(1.3rem, 2.4vw, 1.6rem);
+  }
+  .article-prose h4 {
+    margin: 2rem 0 0.85rem;
+    font-size: 1.18rem;
+  }
+  .article-prose a {
+    color: var(--color-primary);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+  .article-prose strong {
+    color: #1e293b;
+    font-weight: 600;
+  }
+  .article-prose [style*="color"] strong,
+  .article-prose strong [style*="color"] {
+    color: inherit;
+  }
+  .article-prose img {
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    margin: 2rem auto;
+    border-radius: 1rem;
+    box-shadow: 0 24px 60px -42px rgba(15, 23, 42, 0.55);
+  }
+  .article-prose img.img-left {
+    float: left;
+    margin: 0.35rem 1.5rem 1rem 0;
+    max-width: 45%;
+  }
+  .article-prose img.img-right {
+    float: right;
+    margin: 0.35rem 0 1rem 1.5rem;
+    max-width: 45%;
+  }
+  .article-prose blockquote {
+    border-left: 3px solid var(--color-primary);
+    border-radius: 0 1rem 1rem 0;
+    background: #fff;
+    padding: 1.25rem 1.4rem;
+    color: #334155;
+    font-style: italic;
+    box-shadow: 0 14px 40px -34px rgba(15, 23, 42, 0.4);
+  }
+  .article-prose ul,
+  .article-prose ol {
+    padding-left: 1.4rem;
+  }
+  .article-prose li {
+    margin: 0.45rem 0;
+    padding-left: 0.25rem;
+  }
+  .article-prose table {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    border-collapse: collapse;
+    font-size: 0.92rem;
+  }
+  .article-prose th,
+  .article-prose td {
+    border: 1px solid #e2e8f0;
+    padding: 0.75rem 0.9rem;
+    text-align: left;
+  }
+  .article-prose th {
+    background: #f8fafc;
+    color: #334155;
+  }
+  .article-prose mark {
+    border-radius: 0.2rem;
+    padding: 0 0.15rem;
+  }
+  .article-prose::after {
+    clear: both;
+    content: "";
+    display: block;
+  }
+  @media (max-width: 640px) {
+    .article-prose {
+      font-size: 1rem;
+      line-height: 1.72;
+    }
+    .article-prose img.img-left,
+    .article-prose img.img-right {
+      float: none;
+      display: block;
+      margin: 1.5rem auto;
+      max-width: 100%;
+    }
+  }
+</style>
+
+<script>
+  const progress = document.getElementById("reading-progress");
+  const updateProgress = () => {
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    const value = max > 0 ? Math.min(100, (window.scrollY / max) * 100) : 0;
+    if (progress) progress.style.width = `${value}%`;
+  };
+  window.addEventListener("scroll", updateProgress, { passive: true });
+  window.addEventListener("resize", updateProgress);
+  updateProgress();
+
+  const shareData = {
+    title: document.title,
+    text: document.querySelector('meta[name="description"]')?.getAttribute("content") || "",
+    url: window.location.href,
+  };
+
+  document.querySelectorAll("[data-share-native]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      if (navigator.share) {
+        try {
+          await navigator.share(shareData);
+        } catch {}
+      } else {
+        await navigator.clipboard?.writeText(window.location.href);
+      }
+    });
+  });
+
+  document.querySelectorAll("[data-share-copy]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      await navigator.clipboard?.writeText(window.location.href);
+      button.setAttribute("title", document.documentElement.lang === "zh" ? "链接已复制" : "Link copied");
+    });
+  });
+</script>

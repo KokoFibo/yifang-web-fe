@@ -1,0 +1,22 @@
+{
+  "name": "yifang-web",
+  "type": "module",
+  "version": "0.0.1",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "@astrojs/sitemap": "^3.6.0",
+    "@tailwindcss/typography": "^0.5.19",
+    "@tailwindcss/vite": "^4.1.18",
+    "astro": "^5.16.5",
+    "astro-sitemap": "^1.0.0",
+    "gsap": "^3.14.2",
+    "lucide-astro": "^0.556.0",
+    "marked": "^15.0.0",
+    "tailwindcss": "^4.1.18"
+  }
+}

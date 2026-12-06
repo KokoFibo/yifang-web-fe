@@ -1,0 +1,417 @@
+---
+import { getEntry } from "astro:content";
+import Layout from "../../../layouts/Layout.astro";
+import BlogCard from "../../../components/BlogCard.astro";
+import { getPosts } from "../../../lib/blog.js";
+
+export async function getStaticPaths() {
+  return [{ params: { lang: "en" } }, { params: { lang: "zh" } }];
+}
+
+const { lang } = Astro.params;
+const sortedPosts = await getPosts(lang);
+const [featuredPost, ...gridPosts] = sortedPosts;
+
+const categoryMap = new Map();
+for (const post of sortedPosts) {
+  for (const category of post.data.categories ?? []) {
+    if (!categoryMap.has(category.slug)) categoryMap.set(category.slug, category);
+  }
+}
+const uniqueCategories = [...categoryMap.values()];
+
+const entry = await getEntry("blogs", lang);
+if (!entry) throw new Error(`Data tidak ditemukan untuk bahasa: ${lang}`);
+const { data } = entry;
+
+const copy = {
+  en: {
+    eyebrow: "Insights & perspectives",
+    all: "All stories",
+    categories: "Browse by category",
+    search: "Search articles...",
+    noResult: "No articles match your search.",
+    featured: "Featured story",
+    latest: "Latest stories",
+    read: "Read featured story",
+    articles: "articles",
+    topics: "topics",
+  },
+  zh: {
+    eyebrow: "行业洞察与观点",
+    all: "全部文章",
+    categories: "按分类浏览",
+    search: "搜索文章...",
+    noResult: "没有找到相关文章。",
+    featured: "精选文章",
+    latest: "最新文章",
+    read: "阅读精选文章",
+    articles: "篇文章",
+    topics: "个主题",
+  },
+};
+const t = copy[lang] ?? copy.en;
+
+const seo = {
+  en: {
+    title: "Blog & News | Yifang Group Insights and Industry Updates",
+    description:
+      "Read Yifang Group's blog for the latest news, industry insights, and expert updates.",
+    image: "/images/og/blogs-en-og.webp",
+  },
+  zh: {
+    title: "博客与新闻｜易方集团行业洞察与企业资讯",
+    description:
+      "阅读易方集团博客，获取最新行业新闻、深度见解、市场动态与企业资讯。",
+    image: "/images/og/blogs-zh-og.webp",
+  },
+};
+const meta = seo[lang] ?? seo.en;
+---
+
+<Layout title={meta.title} description={meta.description} image={meta.image}>
+  <div class="h-24 bg-slate-950"></div>
+
+  <main class="relative overflow-hidden bg-[#f7f5f2] text-slate-900">
+    <div class="pointer-events-none absolute -right-40 top-16 h-[28rem] w-[28rem] rounded-full bg-red-100/60 blur-3xl"></div>
+    <div class="pointer-events-none absolute -left-40 top-[42rem] h-[26rem] w-[26rem] rounded-full bg-amber-100/50 blur-3xl"></div>
+
+    <section class="relative mx-auto max-w-7xl px-5 pb-12 pt-16 sm:px-6 sm:pt-20 lg:px-8 lg:pt-24">
+      <div class="grid gap-10 lg:grid-cols-[1fr_24rem] lg:items-end">
+        <div>
+          <p class="mb-5 inline-flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--color-primary)]">
+            <span class="h-px w-8 bg-[var(--color-primary)]"></span>
+            {t.eyebrow}
+          </p>
+          <h1 class="max-w-4xl text-4xl font-normal leading-[1.08] tracking-[-0.045em] text-slate-950 sm:text-5xl lg:text-6xl">
+            {data.title || "Blog & News"}
+          </h1>
+          <p class="mt-6 max-w-2xl text-base leading-8 text-slate-500 sm:text-lg">
+            {data.subtitle || "Yifang Group Insights & Updates"}
+          </p>
+        </div>
+
+        <div class="lg:pb-1">
+          <div class="relative">
+            <input
+              type="search"
+              id="search-input"
+              placeholder={t.search}
+              aria-label={t.search}
+              class="w-full rounded-2xl border border-slate-200 bg-white py-4 pl-12 pr-4 text-sm text-slate-800 shadow-[0_16px_50px_-36px_rgba(15,23,42,.5)] outline-none transition focus:border-[var(--color-primary)] focus:ring-4 focus:ring-red-100"
+            />
+            <svg class="absolute left-4 top-4 h-5 w-5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m20 20-4-4"></path>
+            </svg>
+          </div>
+          <div class="mt-4 flex items-center gap-5 text-xs font-medium text-slate-400">
+            <span><strong class="text-slate-700">{sortedPosts.length}</strong> {t.articles}</span>
+            <span class="h-3 w-px bg-slate-200"></span>
+            <span><strong class="text-slate-700">{uniqueCategories.length}</strong> {t.topics}</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    {
+      featuredPost && (
+        <section
+          id="featured-story"
+          class="relative mx-auto max-w-7xl px-5 pb-16 sm:px-6 lg:px-8 lg:pb-20"
+          data-search={`${featuredPost.data.title} ${featuredPost.data.description} ${(featuredPost.data.categories ?? []).map((category) => category.name).join(" ")}`.toLowerCase()}
+          data-categories={JSON.stringify((featuredPost.data.categories ?? []).map((category) => category.slug))}
+        >
+          <a
+            href={`/${lang}/blogs/${encodeURI(featuredPost.slug)}`}
+            class="featured-story group grid overflow-hidden rounded-[2rem] bg-slate-950 text-white lg:grid-cols-[1.15fr_1fr]"
+          >
+            <div class="relative min-h-[19rem] overflow-hidden lg:min-h-[32rem]">
+              {featuredPost.data.image ? (
+                <img
+                  src={featuredPost.data.image}
+                  srcset={featuredPost.data.imageSrcset ?? undefined}
+                  sizes="(min-width: 1024px) 58vw, 100vw"
+                  alt={featuredPost.data.imageAlt}
+                  class="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-[1.035]"
+                />
+              ) : (
+                <div class="absolute inset-0 bg-gradient-to-br from-slate-700 to-slate-950"></div>
+              )}
+              <div class="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-slate-950/10"></div>
+              <span class="absolute left-5 top-5 rounded-full border border-white/20 bg-white/15 px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.2em] backdrop-blur-md sm:left-7 sm:top-7">
+                {t.featured}
+              </span>
+            </div>
+
+            <div class="relative flex flex-col justify-center p-7 sm:p-10 lg:p-12">
+              <div class="mb-5 flex flex-wrap gap-2">
+                {(featuredPost.data.categories ?? []).slice(0, 3).map((category) => (
+                  <span class="rounded-full border border-white/15 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-red-100">
+                    {category.name}
+                  </span>
+                ))}
+              </div>
+              <h2 class="text-3xl font-normal leading-tight tracking-[-0.035em] sm:text-4xl">
+                {featuredPost.data.title}
+              </h2>
+              <p class="mt-5 line-clamp-3 text-sm leading-7 text-slate-300 sm:text-[15px]">
+                {featuredPost.data.description}
+              </p>
+              <div class="mt-7 flex flex-wrap items-center gap-4 text-xs font-medium uppercase tracking-[0.12em] text-slate-400">
+                <time datetime={featuredPost.data.pubDate.toISOString()}>
+                  {featuredPost.data.pubDate.toLocaleDateString(lang === "zh" ? "zh-CN" : "en-US", {
+                    year: "numeric",
+                    month: "short",
+                    day: "numeric",
+                    timeZone: "UTC",
+                  })}
+                </time>
+                <span class="h-1 w-1 rounded-full bg-slate-600"></span>
+                <span>{featuredPost.data.readingMinutes} {lang === "zh" ? "分钟阅读" : "min read"}</span>
+              </div>
+              <span class="mt-8 inline-flex items-center gap-3 text-sm font-semibold text-white">
+                {t.read}
+                <span class="grid h-9 w-9 place-items-center rounded-full bg-[var(--color-primary)] transition duration-300 group-hover:translate-x-1">
+                  <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M5 12h14M13 6l6 6-6 6"></path>
+                  </svg>
+                </span>
+              </span>
+            </div>
+          </a>
+        </section>
+      )
+    }
+
+    <section class="relative mx-auto max-w-7xl px-5 pb-20 sm:px-6 lg:px-8 lg:pb-28">
+      <div class="mb-8 flex flex-col gap-5 border-t border-slate-200 pt-10 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p class="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">{t.categories}</p>
+          <h2 class="mt-2 text-2xl font-normal tracking-tight text-slate-950 sm:text-3xl">{t.latest}</h2>
+        </div>
+      </div>
+
+      <div id="category-filters" class="mb-10 flex gap-2 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <button
+          class="category-btn shrink-0 rounded-full px-5 py-2.5 text-sm font-semibold transition"
+          data-category="all"
+          data-active="true"
+        >
+          {t.all}
+        </button>
+        {uniqueCategories.map((category) => (
+          <button
+            class="category-btn shrink-0 rounded-full px-5 py-2.5 text-sm font-semibold text-slate-500 transition"
+            data-category={category.slug}
+            data-active="false"
+          >
+            {category.name}
+          </button>
+        ))}
+      </div>
+
+      <div id="blog-grid" class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3 lg:gap-7">
+        {gridPosts.map((post) => (
+          <div
+            class="post-item"
+            data-search={`${post.data.title} ${post.data.description} ${(post.data.categories ?? []).map((category) => category.name).join(" ")}`.toLowerCase()}
+            data-categories={JSON.stringify((post.data.categories ?? []).map((category) => category.slug))}
+          >
+            <BlogCard
+              title={post.data.title}
+              description={post.data.description}
+              pubDate={post.data.pubDate}
+              image={post.data.image}
+              srcset={post.data.imageSrcset}
+              tags={post.data.tags}
+              categories={post.data.categories}
+              readingMinutes={post.data.readingMinutes}
+              lang={lang}
+              href={`/${lang}/blogs/${encodeURI(post.slug)}`}
+            />
+          </div>
+        ))}
+      </div>
+
+      <div id="no-results" class="hidden rounded-[1.5rem] border border-dashed border-slate-300 bg-white py-20 text-center">
+        <span class="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-full bg-slate-100 text-slate-400">
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-4-4"></path>
+          </svg>
+        </span>
+        <p class="text-sm text-slate-500">{t.noResult}</p>
+      </div>
+
+      <div id="pagination-controls" class="mt-16 flex items-center justify-center gap-5 border-t border-slate-200 pt-8">
+        <button id="prev-btn" class="pagination-button" aria-label="Previous page">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"></path></svg>
+        </button>
+        <div class="flex items-center gap-2 text-sm">
+          <span id="current-page-display" class="grid h-9 min-w-9 place-items-center rounded-full bg-slate-950 px-3 font-semibold text-white">1</span>
+          <span class="text-slate-300">/</span>
+          <span id="total-pages-display" class="text-slate-500">1</span>
+        </div>
+        <button id="next-btn" class="pagination-button" aria-label="Next page">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"></path></svg>
+        </button>
+      </div>
+    </section>
+  </main>
+</Layout>
+
+<style is:global>
+  .category-btn[data-active="true"] {
+    background: #0f172a;
+    color: white;
+    box-shadow: 0 10px 24px -16px rgba(15, 23, 42, 0.7);
+  }
+  .category-btn:not([data-active="true"]):hover {
+    background: white;
+    color: var(--color-primary);
+  }
+  .pagination-button {
+    display: grid;
+    width: 2.5rem;
+    height: 2.5rem;
+    place-items: center;
+    border-radius: 9999px;
+    border: 1px solid #e2e8f0;
+    background: white;
+    color: #64748b;
+    transition: 180ms ease;
+  }
+  .pagination-button:hover:not(:disabled) {
+    border-color: rgba(198, 42, 39, 0.3);
+    color: var(--color-primary);
+    transform: translateY(-1px);
+  }
+  .pagination-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.35;
+  }
+  .pagination-button svg {
+    width: 1rem;
+    height: 1rem;
+  }
+  .featured-story {
+    box-shadow: 0 30px 80px -52px rgba(15, 23, 42, 0.75);
+  }
+</style>
+
+<script>
+  const ITEMS_PER_PAGE = 9;
+  let currentPage = 1;
+  let activeCategory = "all";
+  let searchQuery = "";
+
+  const grid = document.getElementById("blog-grid");
+  const featured = document.getElementById("featured-story") as HTMLElement | null;
+  const items = Array.from(document.querySelectorAll(".post-item")) as HTMLElement[];
+  const noResults = document.getElementById("no-results");
+  const searchInput = document.getElementById("search-input") as HTMLInputElement | null;
+  const categoryBtns = document.querySelectorAll(".category-btn");
+  const currentPageDisplay = document.getElementById("current-page-display");
+  const totalPagesDisplay = document.getElementById("total-pages-display");
+  const pagination = document.getElementById("pagination-controls") as HTMLElement | null;
+  const prevBtn = document.getElementById("prev-btn") as HTMLButtonElement | null;
+  const nextBtn = document.getElementById("next-btn") as HTMLButtonElement | null;
+
+  function filteredItems() {
+    return items.filter(matchesFilters);
+  }
+
+  function matchesFilters(item: HTMLElement) {
+    const searchText = item.getAttribute("data-search") || "";
+    const categories = JSON.parse(item.getAttribute("data-categories") || "[]");
+    return searchText.includes(searchQuery) && (activeCategory === "all" || categories.includes(activeCategory));
+  }
+
+  function updateDisplay() {
+    const featuredMatches = featured ? matchesFilters(featured) : false;
+    featured?.classList.toggle("hidden", !featuredMatches);
+
+    if (!items.length) {
+      grid?.classList.add("hidden");
+      noResults?.classList.toggle("hidden", featuredMatches);
+      if (pagination) pagination.style.display = "none";
+      return;
+    }
+
+    const filtered = filteredItems();
+    const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE));
+    currentPage = Math.min(currentPage, totalPages);
+
+    items.forEach((item) => (item.style.display = "none"));
+    if (!filtered.length) {
+      grid?.classList.add("hidden");
+      noResults?.classList.toggle("hidden", featuredMatches);
+      if (pagination) pagination.style.display = "none";
+      return;
+    }
+
+    grid?.classList.remove("hidden");
+    noResults?.classList.add("hidden");
+    if (pagination) pagination.style.display = filtered.length > ITEMS_PER_PAGE ? "flex" : "none";
+
+    const start = (currentPage - 1) * ITEMS_PER_PAGE;
+    filtered.slice(start, start + ITEMS_PER_PAGE).forEach((item) => {
+      item.style.display = "block";
+    });
+
+    if (currentPageDisplay) currentPageDisplay.textContent = String(currentPage);
+    if (totalPagesDisplay) totalPagesDisplay.textContent = String(totalPages);
+    if (prevBtn) prevBtn.disabled = currentPage === 1;
+    if (nextBtn) nextBtn.disabled = currentPage === totalPages;
+  }
+
+  searchInput?.addEventListener("input", (event) => {
+    searchQuery = (event.target as HTMLInputElement).value.trim().toLowerCase();
+    currentPage = 1;
+    updateDisplay();
+  });
+
+  categoryBtns.forEach((button) => {
+    button.addEventListener("click", () => {
+      categoryBtns.forEach((item) => item.setAttribute("data-active", "false"));
+      button.setAttribute("data-active", "true");
+      activeCategory = button.getAttribute("data-category") || "all";
+
+      const url = new URL(window.location.href);
+      if (activeCategory === "all") url.searchParams.delete("category");
+      else url.searchParams.set("category", activeCategory);
+      window.history.replaceState({}, "", url);
+
+      currentPage = 1;
+      updateDisplay();
+    });
+  });
+
+  prevBtn?.addEventListener("click", () => {
+    if (currentPage <= 1) return;
+    currentPage--;
+    updateDisplay();
+    document.getElementById("category-filters")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
+  nextBtn?.addEventListener("click", () => {
+    const totalPages = Math.ceil(filteredItems().length / ITEMS_PER_PAGE);
+    if (currentPage >= totalPages) return;
+    currentPage++;
+    updateDisplay();
+    document.getElementById("category-filters")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
+  const initialCategory = new URLSearchParams(window.location.search).get("category");
+  const initialButton = initialCategory
+    ? (document.querySelector(`.category-btn[data-category="${CSS.escape(initialCategory)}"]`) as HTMLElement | null)
+    : null;
+  if (initialButton) {
+    categoryBtns.forEach((button) => button.setAttribute("data-active", "false"));
+    initialButton.setAttribute("data-active", "true");
+    activeCategory = initialCategory!;
+  }
+
+  updateDisplay();
+</script>

@@ -1,0 +1,112 @@
+---
+const {
+  title,
+  description,
+  pubDate,
+  image,
+  srcset,
+  href,
+  lang,
+  tags,
+  categories,
+  readingMinutes = 1,
+} = Astro.props;
+
+const visibleCategories =
+  categories?.length ? categories.map((category) => category.name) : (tags ?? []);
+const dateFormatted = new Date(pubDate).toLocaleDateString(
+  lang === "zh" ? "zh-CN" : "en-US",
+  {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  }
+);
+---
+
+<a
+  href={href}
+  class="blog-card group relative flex h-full flex-col overflow-hidden rounded-[1.4rem] border border-slate-200/80 bg-white"
+>
+  <div class="relative aspect-[16/10] overflow-hidden bg-slate-100">
+    {
+      image ? (
+        <img
+          src={image}
+          srcset={srcset ?? undefined}
+          sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
+          loading="lazy"
+          decoding="async"
+          alt={title}
+          class="h-full w-full object-cover transition duration-700 ease-out group-hover:scale-[1.04]"
+        />
+      ) : (
+        <div class="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200">
+          <span class="text-4xl font-semibold tracking-tight text-slate-300">Yifang</span>
+        </div>
+      )
+    }
+    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-slate-950/5 to-transparent"></div>
+
+    <div class="absolute inset-x-4 bottom-4 z-10 flex items-end justify-between gap-3">
+      <div class="flex min-w-0 flex-wrap gap-2">
+        {
+          visibleCategories.slice(0, 2).map((category) => (
+            <span class="rounded-full border border-white/20 bg-white/15 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white backdrop-blur-md">
+              {category}
+            </span>
+          ))
+        }
+      </div>
+      <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-[var(--color-primary)] transition duration-300 group-hover:-rotate-12 group-hover:scale-110">
+        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M7 17 17 7M7 7h10v10"></path>
+        </svg>
+      </span>
+    </div>
+  </div>
+
+  <div class="flex flex-1 flex-col p-5 sm:p-6">
+    <div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold uppercase tracking-[0.13em] text-slate-400">
+      <time datetime={pubDate instanceof Date ? pubDate.toISOString() : String(pubDate)}>{dateFormatted}</time>
+      <span class="h-1 w-1 rounded-full bg-slate-300"></span>
+      <span>{readingMinutes} {lang === "zh" ? "分钟阅读" : "min read"}</span>
+    </div>
+
+    <h3 class="mb-3 text-xl font-semibold leading-snug tracking-tight text-slate-950 transition-colors duration-300 group-hover:text-[var(--color-primary)] sm:text-[1.35rem]">
+      {title}
+    </h3>
+    <p class="mb-6 line-clamp-3 flex-1 text-[14px] leading-7 text-slate-500">
+      {description}
+    </p>
+
+    <div class="mt-auto flex items-center justify-between border-t border-slate-100 pt-4">
+      <span class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">
+        {lang === "zh" ? "阅读文章" : "Read article"}
+      </span>
+      <span class="h-px w-10 bg-[var(--color-primary)] transition-all duration-300 group-hover:w-16"></span>
+    </div>
+  </div>
+</a>
+
+<style>
+  .blog-card {
+    box-shadow: 0 12px 38px -28px rgba(15, 23, 42, 0.32);
+    transition:
+      transform 420ms ease,
+      box-shadow 420ms ease,
+      border-color 420ms ease;
+  }
+  .blog-card:hover {
+    transform: translateY(-7px);
+    border-color: rgba(198, 42, 39, 0.24);
+    box-shadow: 0 28px 60px -34px rgba(15, 23, 42, 0.42);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .blog-card,
+    .blog-card * {
+      transition: none !important;
+    }
+  }
+</style>
