@@ -1,0 +1,8 @@
+---
+export const prerender = false;
+
+const acceptsChinese = /^zh\b/i.test(Astro.request.headers.get("accept-language") ?? "");
+Astro.response.headers.set("Cache-Control", "no-store, max-age=0");
+
+return Astro.redirect(acceptsChinese ? "/zh/" : "/en/", 302);
+---
