@@ -18,7 +18,7 @@ export function apiConfig(env = process.env) {
   return { baseUrl, token };
 }
 
-async function fetchJson(path, { baseUrl, token }) {
+async function fetchJson(path, { baseUrl, token }, { fresh = false } = {}) {
   if (!baseUrl || !token) {
     throw new Error(
       "BLOG_API_URL dan BLOG_API_TOKEN belum diisi. Salin .env.example menjadi .env lalu isi keduanya " +
@@ -33,6 +33,7 @@ async function fetchJson(path, { baseUrl, token }) {
     try {
       const res = await fetch(url, {
         headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+        cache: fresh ? "no-store" : "default",
         signal: AbortSignal.timeout(30_000),
       });
 
@@ -53,8 +54,14 @@ async function fetchJson(path, { baseUrl, token }) {
 }
 
 /** Semua artikel berstatus terbit (mentah, seperti dari API). */
-export async function fetchRawPosts(config = apiConfig()) {
+export async function fetchRawPosts(config = apiConfig(), { fresh = false } = {}) {
   const c = cache();
+  if (fresh) {
+    return fetchJson("/posts", config, { fresh: true }).then((j) => {
+      if (!Array.isArray(j?.posts)) throw new Error("Respons /posts tidak valid.");
+      return j.posts;
+    });
+  }
   c.posts ??= fetchJson("/posts", config).then((j) => {
     if (!Array.isArray(j?.posts)) throw new Error("Respons /posts tidak valid.");
     return j.posts;
