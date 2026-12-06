@@ -4,12 +4,13 @@ import Layout from "../../../layouts/Layout.astro";
 import BlogCard from "../../../components/BlogCard.astro";
 import { getPosts } from "../../../lib/blog.js";
 
-export async function getStaticPaths() {
-  return [{ params: { lang: "en" } }, { params: { lang: "zh" } }];
-}
+export const prerender = false;
 
 const { lang } = Astro.params;
-const sortedPosts = await getPosts(lang);
+if (lang !== "en" && lang !== "zh") return Astro.rewrite("/404");
+
+Astro.response.headers.set("Cache-Control", "no-store, max-age=0");
+const sortedPosts = await getPosts(lang, { fresh: true });
 const [featuredPost, ...gridPosts] = sortedPosts;
 
 const categoryMap = new Map();

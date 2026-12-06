@@ -8,19 +8,25 @@ import {
   categoryUrl,
 } from "../../../lib/blog.js";
 
-export async function getStaticPaths() {
-  const posts = await getPosts();
-  return posts.map((post) => ({
-    params: { lang: post.lang, slug: post.slug },
-    props: { post },
-  }));
-}
+export const prerender = false;
 
-const { post } = Astro.props;
-const lang = post.lang;
+const lang = Astro.params.lang;
+if (lang !== "en" && lang !== "zh") return Astro.rewrite("/404");
+
+let slug = Astro.params.slug ?? "";
+try {
+  slug = decodeURIComponent(slug);
+} catch {
+  // Astro may already have decoded the route parameter.
+}
+const allPosts = await getPosts(undefined, { fresh: true });
+const post = allPosts.find((candidate) => candidate.lang === lang && candidate.slug === slug);
+if (!post) return Astro.rewrite("/404");
+
+Astro.response.headers.set("Cache-Control", "no-store, max-age=0");
 const formattedDate = formatDate(post.data.pubDate, lang);
-const alternates = await getAlternates(post);
-const allPosts = await getPosts(lang);
+const alternates = await getAlternates(post, allPosts);
+const langPosts = allPosts.filter((candidate) => candidate.lang === lang);
 
 const ogImage = post.data.ogImage
   ? new URL(post.data.ogImage, Astro.site).href
@@ -51,7 +57,7 @@ const articleHtml = String(post.html).replace(
 const currentCategories = new Set(
   (post.data.categories ?? []).map((category) => category.slug)
 );
-const related = allPosts
+const related = langPosts
   .filter((candidate) => candidate.id !== post.id)
   .sort((a, b) => {
     const score = (candidate) =>

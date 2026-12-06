@@ -70,24 +70,30 @@ function normalize(raw) {
 }
 
 /** Semua artikel terbit, terbaru lebih dulu. Hanya diambil sekali per build. */
-async function loadAll() {
-  globalThis[CACHE_KEY] ??= fetchRawPosts(apiConfig(env)).then((raws) =>
-    raws
-      .map(normalize)
-      .sort((a, b) => b.data.pubDate - a.data.pubDate || a.slug.localeCompare(b.slug))
-  );
+function prepare(raws) {
+  return raws
+    .map(normalize)
+    .sort((a, b) => b.data.pubDate - a.data.pubDate || a.slug.localeCompare(b.slug));
+}
+
+/** Build memakai cache satu proses; SSR selalu mengambil data terbaru. */
+async function loadAll({ fresh = false } = {}) {
+  if (fresh) {
+    return prepare(await fetchRawPosts(apiConfig(env), { fresh: true }));
+  }
+  globalThis[CACHE_KEY] ??= fetchRawPosts(apiConfig(env)).then(prepare);
   return globalThis[CACHE_KEY];
 }
 
 /** getPosts() = semua bahasa; getPosts("en") = hanya satu bahasa. */
-export async function getPosts(lang) {
-  const all = await loadAll();
+export async function getPosts(lang, options = {}) {
+  const all = await loadAll(options);
   return lang ? all.filter((p) => p.lang === lang) : all;
 }
 
 /** URL pasangan terjemahan: { en: "/en/blogs/x/", zh: "/zh/blogs/y/" } (hanya yang ada). */
-export async function getAlternates(post) {
-  const all = await loadAll();
+export async function getAlternates(post, posts = null) {
+  const all = posts ?? (await loadAll());
   const out = {};
   for (const p of all) {
     if (p.translationKey === post.translationKey) out[p.lang] = blogUrl(p);

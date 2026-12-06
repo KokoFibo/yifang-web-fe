@@ -2,6 +2,7 @@
 import { defineConfig } from "astro/config";
 import tailwindcss from "@tailwindcss/vite";
 import sitemap from "@astrojs/sitemap";
+import node from "@astrojs/node";
 import { loadEnv } from "vite";
 import { apiConfig, fetchRawPosts, fetchRawRedirects } from "./src/lib/blog-api.mjs";
 
@@ -42,6 +43,7 @@ const lastmod = new Map(
 
 // https://astro.build/config
 export default defineConfig({
+  adapter: node({ mode: "standalone" }),
   // Skrip rebuild di server membangun ke folder release baru lewat BUILD_OUT_DIR
   outDir: process.env.BUILD_OUT_DIR || "./dist",
 
